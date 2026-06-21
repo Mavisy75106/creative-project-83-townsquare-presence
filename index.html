@@ -1,0 +1,700 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TownSquare — Presence Layer</title>
+<style>
+  :root {
+    --bg: #0a0a0f;
+    --surface: #12121a;
+    --surface2: #1a1a28;
+    --border: #2a2a3a;
+    --text: #e8e8f0;
+    --text-dim: #8888a0;
+    --accent: #5eead4;
+    --accent2: #a78bfa;
+    --accent3: #fbbf24;
+    --accent4: #f472b6;
+    --accent5: #38bdf8;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    overflow-x: hidden;
+    min-height: 100vh;
+  }
+  .header {
+    padding: 16px 24px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: var(--surface);
+    position: sticky;
+    top: 0;
+    z-index: 100;
+  }
+  .header h1 {
+    font-size: 1.1rem;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .header h1 .dot {
+    width: 8px; height: 8px;
+    background: var(--accent);
+    border-radius: 50%;
+    animation: pulse-dot 2s ease-in-out infinite;
+  }
+  @keyframes pulse-dot {
+    0%, 100% { opacity: 1; box-shadow: 0 0 4px var(--accent); }
+    50% { opacity: 0.5; box-shadow: 0 0 12px var(--accent); }
+  }
+  .header-stats {
+    display: flex;
+    gap: 16px;
+    font-size: 0.8rem;
+    color: var(--text-dim);
+  }
+  .header-stats span strong {
+    color: var(--accent);
+    font-weight: 600;
+  }
+  .main {
+    display: grid;
+    grid-template-columns: 1fr 320px;
+    grid-template-rows: auto 1fr;
+    gap: 0;
+    height: calc(100vh - 57px);
+  }
+  .canvas-wrap {
+    grid-row: 2;
+    grid-column: 1;
+    position: relative;
+    overflow: hidden;
+    background: var(--bg);
+  }
+  canvas#townsquare {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+  .sidebar {
+    grid-row: 1 / 3;
+    grid-column: 2;
+    background: var(--surface);
+    border-left: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  .sidebar-section {
+    padding: 16px;
+    border-bottom: 1px solid var(--border);
+  }
+  .sidebar-section h3 {
+    font-size: 0.7rem;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--text-dim);
+    margin-bottom: 12px;
+  }
+  .active-users {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    min-height: 32px;
+  }
+  .user-badge {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px;
+    border-radius: 20px;
+    font-size: 0.75rem;
+    font-weight: 500;
+    animation: user-appear 0.3s ease-out;
+  }
+  @keyframes user-appear {
+    from { transform: scale(0); opacity: 0; }
+    to { transform: scale(1); opacity: 1; }
+  }
+  .user-badge .color {
+    width: 6px; height: 6px;
+    border-radius: 50%;
+  }
+  .activity-feed {
+    flex: 1;
+    overflow-y: auto;
+    padding: 0 16px 16px;
+  }
+  .activity-feed::-webkit-scrollbar { width: 4px; }
+  .activity-feed::-webkit-scrollbar-track { background: transparent; }
+  .activity-feed::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+  .feed-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 8px 0;
+    border-bottom: 1px solid rgba(255,255,255,0.03);
+    animation: feed-in 0.3s ease-out;
+    font-size: 0.78rem;
+  }
+  @keyframes feed-in {
+    from { transform: translateY(-8px); opacity: 0; }
+    to { transform: translateY(0); opacity: 1; }
+  }
+  .feed-item .dot {
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    margin-top: 5px;
+    flex-shrink: 0;
+  }
+  .feed-item .action { color: var(--text-dim); }
+  .feed-item .page {
+    color: var(--accent);
+    font-weight: 500;
+    font-style: italic;
+  }
+  .feed-item .time { color: var(--text-dim); font-size: 0.68rem; margin-left: 4px; }
+  .page-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+  }
+  .page-item {
+    padding: 8px 10px;
+    border-radius: 8px;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    font-size: 0.72rem;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .page-item .name { color: var(--text); font-weight: 500; }
+  .page-item .count {
+    color: var(--accent);
+    font-weight: 600;
+    font-size: 0.75rem;
+  }
+  .tooltip {
+    position: absolute;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 14px;
+    font-size: 0.75rem;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.15s;
+    z-index: 200;
+    max-width: 220px;
+  }
+  .tooltip.visible { opacity: 1; }
+  .tooltip .t-name { font-weight: 600; margin-bottom: 4px; }
+  .tooltip .t-page { color: var(--accent); font-style: italic; }
+  .tooltip .t-time { color: var(--text-dim); font-size: 0.68rem; margin-top: 4px; }
+  .overlay-msg {
+    position: absolute;
+    bottom: 16px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: rgba(10,10,15,0.85);
+    border: 1px solid var(--border);
+    border-radius: 24px;
+    padding: 8px 20px;
+    font-size: 0.75rem;
+    color: var(--text-dim);
+    backdrop-filter: blur(8px);
+    z-index: 50;
+    white-space: nowrap;
+  }
+  @media (max-width: 768px) {
+    .main {
+      grid-template-columns: 1fr;
+      grid-template-rows: auto auto 1fr;
+      height: auto;
+    }
+    .sidebar {
+      grid-row: 3;
+      grid-column: 1;
+      border-left: none;
+      border-top: 1px solid var(--border);
+      max-height: 50vh;
+    }
+    .canvas-wrap { min-height: 50vh; }
+  }
+</style>
+</head>
+<body>
+<div class="header">
+  <h1><span class="dot"></span> TownSquare <span style="font-weight:300;color:var(--text-dim);font-size:0.85rem;">— presence layer demo</span></h1>
+  <div class="header-stats">
+    <span>Online: <strong id="online-count">0</strong></span>
+    <span>Pages: <strong id="page-count">0</strong></span>
+  </div>
+</div>
+<div class="main">
+  <div class="canvas-wrap">
+    <canvas id="townsquare"></canvas>
+    <div class="tooltip" id="tooltip">
+      <div class="t-name" id="tt-name"></div>
+      <div class="t-page" id="tt-page"></div>
+      <div class="t-time" id="tt-time"></div>
+    </div>
+    <div class="overlay-msg">Click a visitor to see what page they're browsing</div>
+  </div>
+  <div class="sidebar">
+    <div class="sidebar-section">
+      <h3>Active Visitors</h3>
+      <div class="active-users" id="active-users"></div>
+    </div>
+    <div class="sidebar-section">
+      <h3>Popular Pages</h3>
+      <div class="page-grid" id="page-grid"></div>
+    </div>
+    <div class="sidebar-section" style="flex:1;overflow:hidden;">
+      <h3>Activity Feed</h3>
+    </div>
+    <div class="activity-feed" id="activity-feed"></div>
+  </div>
+</div>
+<script>
+// ===== Seeded PRNG =====
+function mulberry32(a) {
+  return function() {
+    a |= 0; a = a + 0x6D2B79F5 | 0;
+    var t = Math.imul(a ^ a >>> 15, 1 | a);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+}
+const rng = mulberry32(42);
+
+// ===== Page names =====
+const PAGES = [
+  '/docs/api', '/blog/2026/town-square', '/docs/auth', '/docs/guides/getting-started',
+  '/dashboard', '/docs/faq', '/pricing', '/docs/changelog', '/docs/roadmap',
+  '/blog/ai-presence', '/docs/reference', '/docs/setup', '/api/v1/health',
+  '/blog/whats-new', '/docs/community', '/docs/plugins', '/settings/profile',
+  '/docs/examples', '/docs/tutorials', '/blog/case-studies'
+];
+
+// ===== Visitor names =====
+const NAMES = [
+  'Alice', 'Bob', 'Carlos', 'Diana', 'Erik', 'Fiona', 'Gabriel', 'Hana',
+  'Ivan', 'Julia', 'Kai', 'Luna', 'Marco', 'Nina', 'Omar', 'Priya',
+  'Quinn', 'Rosa', 'Sam', 'Tara', 'Ugo', 'Vera', 'Wei', 'Xena',
+  'Yuki', 'Zara', 'Alex', 'Blake', 'Casey', 'Drew'
+];
+
+const PAGE_ICONS = ['📄','📊','📝','🔗','🏠','❓','💰','🔄','🗺️','🤖','📚','⚙️','🩺','✨','🌐','🔌','👤','💡','🎓','📖'];
+
+// ===== State =====
+const visitors = [];
+const pageVisitors = PAGES.map(() => 0);
+const feedItems = [];
+let animTime = 0;
+let mouseX = -1000, mouseY = -1000;
+
+// ===== Canvas =====
+const canvas = document.getElementById('townsquare');
+const ctx = canvas.getContext('2d');
+const tooltip = document.getElementById('tooltip');
+const ttName = document.getElementById('tt-name');
+const ttPage = document.getElementById('tt-page');
+const ttTime = document.getElementById('tt-time');
+
+function resize() {
+  const wrap = canvas.parentElement;
+  canvas.width = wrap.clientWidth * devicePixelRatio;
+  canvas.height = wrap.clientHeight * devicePixelRatio;
+  ctx.scale(devicePixelRatio, devicePixelRatio);
+}
+resize();
+window.addEventListener('resize', resize);
+
+// ===== Visitor creation =====
+const COLORS = ['#5eead4','#a78bfa','#fbbf24','#f472b6','#38bdf8','#fb923c','#84cc16','#e879f9'];
+
+function createVisitor(name) {
+  const w = canvas.width / devicePixelRatio;
+  const h = canvas.height / devicePixelRatio;
+  const margin = 60;
+  return {
+    name: name || NAMES[Math.floor(rng() * NAMES.length)],
+    color: COLORS[Math.floor(rng() * COLORS.length)],
+    x: margin + rng() * (w - 2*margin),
+    y: margin + rng() * (h - 2*margin),
+    tx: margin + rng() * (w - 2*margin),
+    ty: margin + rng() * (h - 2*margin),
+    speed: 0.3 + rng() * 0.7,
+    size: 3 + rng() * 2,
+    page: PAGES[Math.floor(rng() * PAGES.length)],
+    trail: [],
+    alive: true,
+    born: animTime,
+    glowPhase: rng() * Math.PI * 2,
+    // Wander target timer
+    wanderTimer: rng() * 3
+  };
+}
+
+function addVisitor() {
+  if (visitors.length >= 25) return;
+  const v = createVisitor();
+  visitors.push(v);
+  pageVisitors[PAGES.indexOf(v.page)]++;
+  addFeed(v.name, 'arrived at', v.page, v.color);
+  updateUI();
+}
+
+function removeVisitor(v) {
+  pageVisitors[PAGES.indexOf(v.page)]--;
+  v.alive = false;
+  addFeed(v.name, 'left', v.page, v.color);
+  updateUI();
+}
+
+// ===== Feed =====
+function addFeed(name, action, page, color) {
+  const now = Math.floor(animTime);
+  feedItems.unshift({ name, action, page, color, time: now });
+  if (feedItems.length > 50) feedItems.length = 50;
+}
+
+function renderFeed() {
+  const feed = document.getElementById('activity-feed');
+  feed.innerHTML = feedItems.slice(0, 20).map(f =>
+    `<div class="feed-item">
+      <span class="dot" style="background:${f.color}"></span>
+      <div>
+        <span style="color:${f.color};font-weight:500;">${f.name}</span>
+        <span class="action"> ${f.action}</span>
+        <span class="page"> ${f.page}</span>
+        <span class="time"> ${Math.max(1, Math.floor((Date.now()/1000) - f.time))}s ago</span>
+      </div>
+    </div>`
+  ).join('');
+}
+
+// ===== UI =====
+function updateUI() {
+  document.getElementById('online-count').textContent = visitors.filter(v=>v.alive).length;
+  document.getElementById('page-count').textContent = PAGES.length;
+
+  const alive = visitors.filter(v => v.alive);
+  const usersDiv = document.getElementById('active-users');
+  usersDiv.innerHTML = alive.slice(0, 15).map(v =>
+    `<div class="user-badge"><span class="color" style="background:${v.color}"></span>${v.name}</div>`
+  ).join('');
+  if (alive.length > 15) {
+    usersDiv.innerHTML += `<div class="user-badge" style="opacity:0.5">+${alive.length - 15} more</div>`;
+  }
+
+  // Popular pages
+  const pageGrid = document.getElementById('page-grid');
+  const pageCounts = PAGES.map((p, i) => ({ name: p, count: pageVisitors[i] }));
+  pageCounts.sort((a, b) => b.count - a.count);
+  pageGrid.innerHTML = pageCounts.slice(0, 6).map(p =>
+    `<div class="page-item">
+      <span class="name">${p.name}</span>
+      <span class="count">${p.count}</span>
+    </div>`
+  ).join('');
+}
+
+// ===== Drawing =====
+function drawGrid(w, h) {
+  ctx.strokeStyle = 'rgba(42,42,58,0.3)';
+  ctx.lineWidth = 0.5;
+  const spacing = 40;
+  for (let x = 0; x < w; x += spacing) {
+    ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke();
+  }
+  for (let y = 0; y < h; y += spacing) {
+    ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke();
+  }
+}
+
+function drawCenter(w, h) {
+  const cx = w / 2, cy = h / 2;
+  const pulse = Math.sin(animTime * 0.5) * 0.15 + 0.85;
+
+  // Center glow
+  const grad = ctx.createRadialGradient(cx, cy, 0, cx, cy, 120 * pulse);
+  grad.addColorStop(0, 'rgba(94,234,212,0.08)');
+  grad.addColorStop(0.5, 'rgba(94,234,212,0.03)');
+  grad.addColorStop(1, 'rgba(94,234,212,0)');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, w, h);
+
+  // Center ring
+  ctx.strokeStyle = `rgba(94,234,212,${0.15 * pulse})`;
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.arc(cx, cy, 80 * pulse, 0, Math.PI * 2);
+  ctx.stroke();
+
+  // Inner dot
+  ctx.fillStyle = 'rgba(94,234,212,0.6)';
+  ctx.beginPath();
+  ctx.arc(cx, cy, 4, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Label
+  ctx.fillStyle = `rgba(94,234,212,${0.4 * pulse})`;
+  ctx.font = '10px system-ui';
+  ctx.textAlign = 'center';
+  ctx.fillText('TOWNSQUARE HUB', cx, cy + 18);
+}
+
+function drawVisitors(w, h) {
+  const alive = visitors.filter(v => v.alive);
+  const cx = w / 2, cy = h / 2;
+
+  // Draw connection lines
+  alive.forEach(v => {
+    const dx = v.x - cx, dy = v.y - cy;
+    const dist = Math.sqrt(dx*dx + dy*dy);
+    if (dist < 200) {
+      ctx.strokeStyle = v.color + '15';
+      ctx.lineWidth = 0.5;
+      ctx.beginPath();
+      ctx.moveTo(cx, cy);
+      ctx.lineTo(v.x, v.y);
+      ctx.stroke();
+    }
+  });
+
+  // Draw visitors
+  alive.forEach(v => {
+    const glow = Math.sin(animTime * 2 + v.glowPhase) * 0.3 + 0.7;
+
+    // Glow
+    const grd = ctx.createRadialGradient(v.x, v.y, 0, v.x, v.y, v.size * 4);
+    grd.addColorStop(0, v.color + Math.round(glow * 40).toString(16).padStart(2,'0'));
+    grd.addColorStop(1, v.color + '00');
+    ctx.fillStyle = grd;
+    ctx.beginPath();
+    ctx.arc(v.x, v.y, v.size * 4, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Body
+    ctx.fillStyle = v.color;
+    ctx.beginPath();
+    ctx.arc(v.x, v.y, v.size, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Trail
+    if (v.trail.length > 1) {
+      ctx.strokeStyle = v.color + '30';
+      ctx.lineWidth = v.size * 0.5;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.beginPath();
+      ctx.moveTo(v.trail[0].x, v.trail[0].y);
+      for (let i = 1; i < v.trail.length; i++) {
+        ctx.lineTo(v.trail[i].x, v.trail[i].y);
+      }
+      ctx.stroke();
+    }
+
+    // Name label
+    ctx.fillStyle = 'rgba(232,232,240,0.6)';
+    ctx.font = '9px system-ui';
+    ctx.textAlign = 'center';
+    ctx.fillText(v.name, v.x, v.y - v.size - 6);
+  });
+}
+
+function drawPageRings(w, h) {
+  const cx = w/2, cy = h/2;
+  const alive = visitors.filter(v => v.alive);
+
+  // Animate destination markers
+  alive.forEach(v => {
+    const pulse = Math.sin(animTime * 3 + animTime * 0.1) * 0.3 + 0.7;
+    ctx.strokeStyle = v.color + Math.round(pulse * 30).toString(16).padStart(2,'0');
+    ctx.lineWidth = 0.5;
+    ctx.setLineDash([3, 3]);
+    ctx.beginPath();
+    ctx.arc(v.tx, v.ty, 12, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.setLineDash([]);
+  });
+}
+
+// ===== Visitor update =====
+function updateVisitors(dt) {
+  const alive = visitors.filter(v => v.alive);
+
+  alive.forEach(v => {
+    // Move toward target
+    const dx = v.tx - v.x;
+    const dy = v.ty - v.y;
+    const dist = Math.sqrt(dx*dx + dy*dy);
+
+    if (dist > 2) {
+      const move = v.speed * dt * 60;
+      v.x += (dx / dist) * move;
+      v.y += (dy / dist) * move;
+    } else {
+      // Reached target - pick new page and target
+      v.page = PAGES[Math.floor(rng() * PAGES.length)];
+      pageVisitors[PAGES.indexOf(v.page)]++;
+      pageVisitors[PAGES.indexOf(v.page)]--; // Will increment when picked
+      addFeed(v.name, 'browsed', v.page, v.color);
+      v.tx = 60 + rng() * (canvas.width / devicePixelRatio - 120);
+      v.ty = 60 + rng() * (canvas.height / devicePixelRatio - 120);
+    }
+
+    // Trail
+    v.trail.push({ x: v.x, y: v.y });
+    if (v.trail.length > 30) v.trail.shift();
+  });
+}
+
+// ===== Idle wanderer spawning =====
+function idleSpawn() {
+  if (rng() < 0.003 && visitors.length < 20) {
+    addVisitor();
+  }
+}
+
+function idleLeave() {
+  if (rng() < 0.0005) {
+    const alive = visitors.filter(v => v.alive);
+    if (alive.length > 2) {
+      const v = alive[Math.floor(rng() * alive.length)];
+      removeVisitor(v);
+    }
+  }
+}
+
+// ===== Interaction =====
+canvas.addEventListener('mousemove', (e) => {
+  const rect = canvas.getBoundingClientRect();
+  mouseX = e.clientX - rect.left;
+  mouseY = e.clientY - rect.top;
+
+  // Hit test
+  const alive = visitors.filter(v => v.alive);
+  let hovered = null;
+  for (const v of alive) {
+    const dx = mouseX - v.x, dy = mouseY - v.y;
+    if (dx*dx + dy*dy < 200) {
+      hovered = v;
+      break;
+    }
+  }
+
+  if (hovered) {
+    ttName.textContent = hovered.name;
+    ttPage.textContent = hovered.page;
+    ttTime.textContent = 'Currently browsing';
+    tooltip.classList.add('visible');
+    tooltip.style.left = Math.min(mouseX + 15, canvas.width/devicePixelRatio - 230) + 'px';
+    tooltip.style.top = (mouseY + 15) + 'px';
+    canvas.style.cursor = 'pointer';
+  } else {
+    tooltip.classList.remove('visible');
+    canvas.style.cursor = 'default';
+  }
+});
+
+canvas.addEventListener('click', (e) => {
+  const rect = canvas.getBoundingClientRect();
+  const mx = e.clientX - rect.left;
+  const my = e.clientY - rect.top;
+  const alive = visitors.filter(v => v.alive);
+  for (const v of alive) {
+    const dx = mx - v.x, dy = my - v.y;
+    if (dx*dx + dy*dy < 200) {
+      // Send visitor to center for a moment
+      const cx = canvas.width / devicePixelRatio / 2;
+      const cy = canvas.height / devicePixelRatio / 2;
+      v.tx = cx + (rng() - 0.5) * 100;
+      v.ty = cy + (rng() - 0.5) * 100;
+      addFeed(v.name, 'visited the hub', '/docs/community', v.color);
+      updateUI();
+      break;
+    }
+  }
+});
+
+// Touch
+canvas.addEventListener('touchstart', (e) => {
+  e.preventDefault();
+  const t = e.touches[0];
+  const rect = canvas.getBoundingClientRect();
+  mouseX = t.clientX - rect.left;
+  mouseY = t.clientY - rect.top;
+  const alive = visitors.filter(v => v.alive);
+  for (const v of alive) {
+    const dx = mouseX - v.x, dy = mouseY - v.y;
+    if (dx*dx + dy*dy < 400) {
+      const cx = canvas.width / devicePixelRatio / 2;
+      const cy = canvas.height / devicePixelRatio / 2;
+      v.tx = cx + (rng() - 0.5) * 100;
+      v.ty = cy + (rng() - 0.5) * 100;
+      addFeed(v.name, 'visited the hub', '/docs/community', v.color);
+      updateUI();
+      break;
+    }
+  }
+}, { passive: false });
+
+// ===== Main Loop =====
+let lastTime = 0;
+function loop(time) {
+  const dt = Math.min((time - lastTime) / 1000, 0.05);
+  lastTime = time;
+  animTime += dt;
+
+  const w = canvas.width / devicePixelRatio;
+  const h = canvas.height / devicePixelRatio;
+
+  // Clear
+  ctx.fillStyle = '#0a0a0f';
+  ctx.fillRect(0, 0, w, h);
+
+  // Draw layers
+  drawGrid(w, h);
+  drawCenter(w, h);
+  drawPageRings(w, h);
+
+  // Update & draw visitors
+  updateVisitors(dt);
+  drawVisitors(w, h);
+
+  // Idle spawns/leaves
+  idleSpawn();
+  idleLeave();
+
+  // UI updates
+  if (Math.floor(animTime * 2) !== Math.floor((animTime - dt) * 2)) {
+    updateUI();
+    renderFeed();
+  }
+
+  requestAnimationFrame(loop);
+}
+
+// ===== Initial population =====
+for (let i = 0; i < 8; i++) {
+  const v = createVisitor();
+  visitors.push(v);
+}
+
+updateUI();
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
